@@ -56,7 +56,7 @@ export const FACEBOOK_OAUTH_SCOPES = [
   'public_profile',
   'pages_show_list',
   'pages_read_engagement',
-  'pages_events',
+  'page_events',
   'pages_read_user_content',
   'pages_manage_posts',
   'pages_manage_engagement',

@@ -15,7 +15,7 @@ public abstract class ProcessPageEventsControllerBase : ControllerBase
 
     protected abstract string MenuType { get; }
 
-    /// <summary>Reads events for the connected Facebook Page. Permission: pages_events.</summary>
+    /// <summary>Reads events for the connected Facebook Page. Permission: page_events.</summary>
     [HttpGet("page-events")]
     public async Task<IActionResult> GetPageEvents(
         [FromQuery] string? timeFilter = "upcoming",

@@ -5,7 +5,7 @@ public class PageEventsReportDto
     public string PageId { get; set; } = string.Empty;
     public string PageName { get; set; } = string.Empty;
     public string TimeFilter { get; set; } = "upcoming";
-    public string Permission { get; set; } = "pages_events";
+    public string Permission { get; set; } = "page_events";
     public IReadOnlyList<PageEventDto> Events { get; set; } = Array.Empty<PageEventDto>();
 }
 

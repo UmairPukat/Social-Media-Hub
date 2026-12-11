@@ -7,7 +7,7 @@ public interface IPageEventsService
 {
     /// <summary>
     /// Reads events for the Facebook Page connected in this module.
-    /// Graph: GET /{page-id}/events with a Page access token. Permission: pages_events.
+    /// Graph: GET /{page-id}/events with a Page access token. Permission: page_events.
     /// </summary>
     Task<ApiResponse<PageEventsReportDto>> GetAsync(
         Guid userId,

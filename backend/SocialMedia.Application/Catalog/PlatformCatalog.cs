@@ -283,7 +283,7 @@ public static class PlatformCatalog
         "public_profile",
         "pages_show_list",
         "pages_read_engagement",
-        "pages_events",
+        "page_events",
         "pages_read_user_content",
         "pages_manage_posts",
         "pages_manage_engagement",
@@ -306,22 +306,11 @@ public static class PlatformCatalog
         => NormalizeCommaSeparatedScopes(scopes, string.Join(',', FacebookOAuthScopes));
 
     /// <summary>
-    /// Page picker needs <c>pages_show_list</c> even when a Developer App saved a custom scope list.
+    /// Facebook and Instagram authorize URLs use the scopes saved for that module.
+    /// Nothing is appended.
     /// </summary>
-    public static string EnsurePagePickerScopes(string? scopes, bool includePageEvents = false)
-    {
-        var tokens = DistinctScopeTokens(NormalizeFacebookScopes(scopes));
-        var required = new List<string> { "pages_show_list", "pages_read_engagement", "pages_manage_engagement" };
-        if (includePageEvents)
-            required.Add("pages_events");
-        foreach (var scope in required)
-        {
-            if (!tokens.Exists(token => token.Equals(scope, StringComparison.OrdinalIgnoreCase)))
-                tokens.Add(scope);
-        }
-
-        return string.Join(',', tokens);
-    }
+    public static string EnsurePagePickerScopes(string? scopes)
+        => NormalizeCommaSeparatedScopes(scopes);
 
     public static string NormalizeCommaSeparatedScopes(string? scopes, string? fallback = null)
     {

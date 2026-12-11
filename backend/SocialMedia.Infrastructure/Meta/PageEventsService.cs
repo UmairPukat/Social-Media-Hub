@@ -78,7 +78,7 @@ public class PageEventsService : IPageEventsService
                     PageId = pageId,
                     PageName = facebook.Profile.Name ?? "Facebook Page",
                     TimeFilter = filter,
-                    Permission = "pages_events",
+                    Permission = "page_events",
                     Events = events
                 };
                 return ApiResponse<PageEventsReportDto>.Ok(report, "Page events loaded.");
@@ -221,11 +221,12 @@ public class PageEventsService : IPageEventsService
     private static string Explain(Exception ex)
     {
         var graph = ExtractGraphMessage(ex.Message);
-        if (graph.Contains("pages_events", StringComparison.OrdinalIgnoreCase)
+        if (graph.Contains("page_events", StringComparison.OrdinalIgnoreCase)
+            || graph.Contains("pages_events", StringComparison.OrdinalIgnoreCase)
             || graph.Contains("(#200)", StringComparison.Ordinal)
             || graph.Contains("permission", StringComparison.OrdinalIgnoreCase))
         {
-            return "Facebook refused page events. Reconnect Facebook in this module so pages_events is granted, then select the page again.";
+            return "Facebook refused page events. Reconnect Facebook in this module so page_events is granted, then select the page again.";
         }
 
         return string.IsNullOrWhiteSpace(graph)
