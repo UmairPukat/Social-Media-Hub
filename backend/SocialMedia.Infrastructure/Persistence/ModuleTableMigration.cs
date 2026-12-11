@@ -222,7 +222,7 @@ internal static class ModuleTableMigration
         foreach (var table in LegacyTables)
         {
             logger?.LogInformation("Dropping legacy table {Table}...", table);
-            await db.Database.ExecuteSqlRawAsync($"""DROP TABLE IF EXISTS "{table}" CASCADE;""");
+            await ExecAsync(db, $"""DROP TABLE IF EXISTS "{table}" CASCADE;""");
         }
     }
 

@@ -2051,7 +2051,7 @@ public class IntegrationService : IIntegrationService
                 Id = p.Id,
                 ExternalProfileId = p.ExternalProfileId,
                 ProfileType = p.ProfileType.ToString(),
-                Name = ResolveProfileDisplayName(platform.Code, account, profiles, p),
+                Name = ResolveProfileDisplayName(platform.Code, account, profiles, p) ?? string.Empty,
                 Username = p.Username
             }).ToList()
         };

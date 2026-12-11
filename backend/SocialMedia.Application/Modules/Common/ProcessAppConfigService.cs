@@ -207,22 +207,28 @@ public class ProcessAppConfigService : IProcessAppConfigService
     {
         return menuType switch
         {
-            MenuTypes.Integration => Map(await _unitOfWork.IntegrationAppConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.AppConnection => MapApp(await _unitOfWork.AppConnectionConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.DeveloperApp => MapDev(await _unitOfWork.DeveloperAppConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.AccountConnection => MapAccountConnection(await _unitOfWork.AccountConnectionConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.AccountManagement => MapAccountManagement(await _unitOfWork.AccountManagementConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.AccountHub => MapAccountHub(await _unitOfWork.AccountHubConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
-            MenuTypes.SocialMediaAccount => MapSocialMediaAccount(await _unitOfWork.SocialMediaAccountConfigs.GetByUserAndPlatformCodeAsync(
-                userId, platformCode, menuType, cancellationToken), revealSecret),
+            MenuTypes.Integration => MapConfig(await _unitOfWork.IntegrationAppConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, Map),
+            MenuTypes.AppConnection => MapConfig(await _unitOfWork.AppConnectionConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapApp),
+            MenuTypes.DeveloperApp => MapConfig(await _unitOfWork.DeveloperAppConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapDev),
+            MenuTypes.AccountConnection => MapConfig(await _unitOfWork.AccountConnectionConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapAccountConnection),
+            MenuTypes.AccountManagement => MapConfig(await _unitOfWork.AccountManagementConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapAccountManagement),
+            MenuTypes.AccountHub => MapConfig(await _unitOfWork.AccountHubConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapAccountHub),
+            MenuTypes.SocialMediaAccount => MapConfig(await _unitOfWork.SocialMediaAccountConfigs.GetByUserAndPlatformCodeAsync(
+                userId, platformCode, menuType, cancellationToken), revealSecret, MapSocialMediaAccount),
             _ => null
         };
+
+        static ProcessAppConfigDto? MapConfig<T>(
+            T? config,
+            bool reveal,
+            Func<T, bool, ProcessAppConfigDto> map) where T : class
+            => config is null ? null : map(config, reveal);
     }
 
     private async Task<ApiResponse<ProcessAppConfigDto>> SaveIntegrationAsync(

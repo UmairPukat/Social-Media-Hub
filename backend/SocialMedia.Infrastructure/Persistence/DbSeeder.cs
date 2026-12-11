@@ -411,11 +411,11 @@ public static class DbSeeder
 
             try
             {
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     DROP INDEX IF EXISTS "{PgIdentifier(legacyIndex)}";
                     """);
 
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     CREATE UNIQUE INDEX IF NOT EXISTS "{PgIdentifier(nextIndex)}"
                     ON "{table}" ("UserId", "PlatformId", "ExternalAccountId");
                     """);
@@ -453,7 +453,7 @@ public static class DbSeeder
         var codes = new List<string>();
         foreach (var (table, menuType) in prefixes)
         {
-            await db.Database.ExecuteSqlRawAsync($"""
+            await ExecuteModuleSqlAsync(db, $"""
                 CREATE TABLE IF NOT EXISTS "{table}" (
                     "Id" uuid NOT NULL,
                     "Name" character varying(100) NOT NULL,
@@ -465,7 +465,7 @@ public static class DbSeeder
                     CONSTRAINT "PK_{table}" PRIMARY KEY ("Id")
                 );
                 """);
-            await db.Database.ExecuteSqlRawAsync($"""
+            await ExecuteModuleSqlAsync(db, $"""
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_{table}_Code" ON "{table}" ("Code");
                 """);
 
@@ -491,7 +491,8 @@ public static class DbSeeder
                 continue;
 
             var inList = string.Join(", ", codes.Select((_, index) => $"{{{index}}}"));
-            await db.Database.ExecuteSqlRawAsync(
+            await ExecuteModuleSqlAsync(
+                db,
                 $"""UPDATE "{table}" SET "IsActive" = FALSE WHERE "Code" NOT IN ({inList});""",
                 codes.Cast<object>().ToArray());
 
@@ -886,7 +887,7 @@ public static class DbSeeder
             if (!await ModuleTableMigration.TableExistsAsync(db, table))
                 continue;
 
-            await db.Database.ExecuteSqlRawAsync($"""
+            await ExecuteModuleSqlAsync(db, $"""
                 ALTER TABLE "{table}" ADD COLUMN IF NOT EXISTS "WebhookUrl" character varying(2000) NULL;
                 """);
         }
@@ -894,14 +895,14 @@ public static class DbSeeder
 
     private static async Task EnsureMessageIdLengthAsync(AppDbContext db, ILogger? logger)
     {
-        foreach (var table in new[] { "IntegrationMessages", "AppConnectionMessages", "DeveloperAppMessages", "SocialMediaAccountMessages", "AccountConnectionMessages" })
+        foreach (var table in new[] { "IntegrationMessages", "AppConnectionMessages", "DeveloperAppMessages", "SocialMediaAccountMessages", "AccountConnectionMessages", "AccountManagementMessages", "AccountHubMessages" })
         {
             try
             {
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     ALTER TABLE "{table}" ALTER COLUMN "ExternalMessageId" TYPE character varying(512);
                     """);
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     ALTER TABLE "{table}" ALTER COLUMN "ReplyToExternalId" TYPE character varying(512);
                     """);
                 logger?.LogInformation("Widened {Table} Instagram message ids to 512 characters.", table);
@@ -915,14 +916,14 @@ public static class DbSeeder
 
     private static async Task EnsureMediaUrlLengthAsync(AppDbContext db, ILogger? logger)
     {
-        foreach (var table in new[] { "IntegrationMedia", "AppConnectionMedia", "DeveloperAppMedia", "SocialMediaAccountMedia", "AccountConnectionMedia" })
+        foreach (var table in new[] { "IntegrationMedia", "AppConnectionMedia", "DeveloperAppMedia", "SocialMediaAccountMedia", "AccountConnectionMedia", "AccountManagementMedia", "AccountHubMedia" })
         {
             try
             {
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     ALTER TABLE "{table}" ALTER COLUMN "Url" TYPE text;
                     """);
-                await db.Database.ExecuteSqlRawAsync($"""
+                await ExecuteModuleSqlAsync(db, $"""
                     ALTER TABLE "{table}" ALTER COLUMN "Thumbnail" TYPE text;
                     """);
                 logger?.LogInformation("Widened {Table}.Url/Thumbnail to text for Instagram CDN URLs.", table);
@@ -933,5 +934,10 @@ public static class DbSeeder
             }
         }
     }
+
+    private static Task ExecuteModuleSqlAsync(AppDbContext db, string sql, params object[] args)
+        => args.Length == 0
+            ? db.Database.ExecuteSqlRawAsync(sql)
+            : db.Database.ExecuteSqlRawAsync(sql, args);
 }
 
