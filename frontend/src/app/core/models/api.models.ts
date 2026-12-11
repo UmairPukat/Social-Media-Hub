@@ -299,6 +299,34 @@ export interface ReadInsightsReport {
   notes: string[];
 }
 
+export interface PageEventItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  timezone?: string | null;
+  isCanceled: boolean;
+  isOnline?: boolean | null;
+  placeName?: string | null;
+  coverUrl?: string | null;
+  ticketUri?: string | null;
+  attendingCount?: number | null;
+  interestedCount?: number | null;
+  eventName?: string | null;
+  currency?: string | null;
+  value?: number | null;
+  sample?: boolean;
+}
+
+export interface PageEventsReport {
+  pageId: string;
+  pageName: string;
+  timeFilter: string;
+  permission: string;
+  events: PageEventItem[];
+}
+
 export const PLATFORM_COLORS: Record<string, string> = {
   facebook: '#1877F2',
   instagram: '#E4405F',

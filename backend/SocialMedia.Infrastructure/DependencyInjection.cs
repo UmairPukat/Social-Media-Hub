@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IMetaLeadsService, MetaLeadsService>();
         services.AddScoped<IMetaInsightsService, MetaInsightsService>();
         services.AddScoped<IReadInsightsService, ReadInsightsService>();
+        services.AddScoped<IPageEventsService, PageEventsService>();
         services.AddScoped<IMetaCatalogService, MetaCatalogService>();
         services.AddScoped<IYouTubeService, YouTubeService>();
         services.AddScoped<ITikTokService, TikTokService>();

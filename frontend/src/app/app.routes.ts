@@ -31,6 +31,10 @@ const processChildren = (connectComponent: () => Promise<{ default?: never } & i
     loadComponent: () => import('./features/read-insights/read-insights.component').then(m => m.ReadInsightsComponent)
   },
   {
+    path: 'page-events',
+    loadComponent: () => import('./features/page-events/page-events.component').then(m => m.PageEventsComponent)
+  },
+  {
     path: 'accounts',
     loadComponent: () => import('./features/accounts/accounts.component').then(m => m.AccountsComponent)
   },

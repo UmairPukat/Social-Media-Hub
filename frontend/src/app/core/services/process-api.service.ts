@@ -7,6 +7,7 @@ import {
   ConnectionDetails,
   DashboardSummary,
   ReadInsightsReport,
+  PageEventsReport,
   InboxItem,
   MetaPage,
   PlatformCard,
@@ -159,6 +160,12 @@ export class ProcessApiService {
     const params = new URLSearchParams({ days: String(days) });
     if (platform) params.set('platform', platform);
     return this.http.get<ApiResponse<ReadInsightsReport>>(`${this.base(menuType)}/read-insights?${params}`);
+  }
+
+  getPageEvents(menuType: ProcessMenuType, timeFilter: 'upcoming' | 'past'): Observable<ApiResponse<PageEventsReport>> {
+    return this.http.get<ApiResponse<PageEventsReport>>(
+      `${this.base(menuType)}/page-events?timeFilter=${timeFilter}`
+    );
   }
 
   syncYouTubePosts(menuType: ProcessMenuType, platformCode = 'youtube'): Observable<ApiResponse<YouTubeSyncResult>> {

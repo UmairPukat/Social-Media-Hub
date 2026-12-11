@@ -283,6 +283,7 @@ public static class PlatformCatalog
         "public_profile",
         "pages_show_list",
         "pages_read_engagement",
+        "pages_events",
         "pages_read_user_content",
         "pages_manage_posts",
         "pages_manage_engagement",
@@ -307,13 +308,16 @@ public static class PlatformCatalog
     /// <summary>
     /// Page picker needs <c>pages_show_list</c> even when a Developer App saved a custom scope list.
     /// </summary>
-    public static string EnsurePagePickerScopes(string? scopes)
+    public static string EnsurePagePickerScopes(string? scopes, bool includePageEvents = false)
     {
         var tokens = DistinctScopeTokens(NormalizeFacebookScopes(scopes));
-        foreach (var required in new[] { "pages_show_list", "pages_read_engagement", "pages_manage_engagement" })
+        var required = new List<string> { "pages_show_list", "pages_read_engagement", "pages_manage_engagement" };
+        if (includePageEvents)
+            required.Add("pages_events");
+        foreach (var scope in required)
         {
-            if (!tokens.Exists(token => token.Equals(required, StringComparison.OrdinalIgnoreCase)))
-                tokens.Add(required);
+            if (!tokens.Exists(token => token.Equals(scope, StringComparison.OrdinalIgnoreCase)))
+                tokens.Add(scope);
         }
 
         return string.Join(',', tokens);

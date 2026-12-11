@@ -98,6 +98,16 @@ public class AnalyticsController : ProcessAnalyticsControllerBase
 [Authorize]
 [Route(ProcessModules.Integrations.ApiRoute)]
 [ApiController]
+public class PageEventsController : ProcessPageEventsControllerBase
+{
+    public PageEventsController(IPageEventsService pageEvents) : base(pageEvents) { }
+
+    protected override string MenuType => ProcessModules.Integrations.MenuType;
+}
+
+[Authorize]
+[Route(ProcessModules.Integrations.ApiRoute)]
+[ApiController]
 public class MetaAdsController : ProcessMetaAdsControllerBase
 {
     public MetaAdsController(

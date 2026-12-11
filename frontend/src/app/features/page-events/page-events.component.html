@@ -1,0 +1,97 @@
+<section class="page events-page">
+  <header class="events-hero">
+    <div>
+      <div class="hero-labels">
+        <p class="eyebrow">{{ processLabel() }}</p>
+        <span class="permission-badge">pages_events</span>
+      </div>
+      <h1>Retrieve Page events</h1>
+      <p class="lede">
+        @if (report(); as data) {
+          {{ data.pageName }} · Page {{ data.pageId }}.
+        } @else {
+          Business activities for the Facebook Page connected in this module.
+        }
+        Purchase, add-to-cart, and lead are the activities pages_events is allowed to send for ads targeting, optimization, and reporting.
+      </p>
+    </div>
+    <div class="range-control" aria-label="Event window">
+      @for (item of windows; track item.value) {
+        <button type="button" [class.active]="timeFilter() === item.value" (click)="setWindow(item.value)">
+          {{ item.label }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="notice error">
+      <mat-icon>error</mat-icon>
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="event-grid" aria-hidden="true">
+      @for (card of [1, 2, 3]; track card) {
+        <div class="skeleton-card"></div>
+      }
+    </div>
+  }
+
+  @if (!loading()) {
+    <div class="event-grid">
+      @for (event of activities(); track event.id) {
+        <article class="event-card" [class.canceled]="event.isCanceled">
+          <div class="cover">
+            @if (event.coverUrl) {
+              <img [src]="event.coverUrl" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              <mat-icon>event</mat-icon>
+            }
+            @if (event.eventName) {
+              <span class="status activity">{{ event.eventName }}</span>
+            } @else if (event.isCanceled) {
+              <span class="status canceled">Canceled</span>
+            } @else if (event.isOnline) {
+              <span class="status online">Online</span>
+            }
+          </div>
+          <div class="event-body">
+            <p class="when">
+              <mat-icon>schedule</mat-icon>
+              {{ when(event) }}
+            </p>
+            <h2>{{ event.name }}</h2>
+            <p class="where">
+              <mat-icon>place</mat-icon>
+              {{ where(event) }}
+            </p>
+            @if (event.description) {
+              <p class="description">{{ event.description }}</p>
+            }
+            <footer>
+              <div class="counts">
+                @if (event.value != null) {
+                  <span><b>{{ money(event) }}</b> {{ event.currency }}</span>
+                }
+                @if (event.attendingCount != null) {
+                  <span><b>{{ event.attendingCount }}</b> going</span>
+                }
+                @if (event.interestedCount != null) {
+                  <span><b>{{ event.interestedCount }}</b> interested</span>
+                }
+              </div>
+              @if (!event.sample) {
+                <a [href]="eventLink(event.id)" target="_blank" rel="noopener noreferrer">
+                  Open event
+                  <mat-icon>open_in_new</mat-icon>
+                </a>
+              }
+            </footer>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
