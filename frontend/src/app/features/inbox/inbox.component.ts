@@ -11,6 +11,7 @@ import { InboxRealtimeService } from '../../core/services/inbox-realtime.service
 import { ProcessMenuType } from '../../core/config/process.config';
 import {
   ApiResponse,
+  FacebookInboxUserProfile,
   InboxItem,
   InboxPostMeta,
   PLATFORM_COLORS
@@ -98,6 +99,10 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly replyTargetAuthor = signal<string | null>(null);
   readonly expandedReplies = signal<Record<string, boolean>>({});
   readonly replyTargetMessageId = signal<string | null>(null);
+  readonly profileOpen = signal(false);
+  readonly profileLoading = signal(false);
+  readonly profileError = signal('');
+  readonly profile = signal<FacebookInboxUserProfile | null>(null);
   readonly banner = signal('');
   readonly sending = signal(false);
   readonly colors = PLATFORM_COLORS;
@@ -588,6 +593,87 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.replyTargetCommentId.set(null);
     this.replyTargetAuthor.set(null);
     this.expandedReplies.set({});
+  }
+
+  canOpenFacebookProfile(
+    item: Pick<InboxItem, 'platformCode' | 'isOutgoing' | 'authorId'> | MessageConversation | null | undefined
+  ): boolean {
+    if (!item || !this.matchesPlatform(item.platformCode, 'facebook')) return false;
+    if ('items' in item) {
+      return !!(item.authorId || item.items.some(row => !row.isOutgoing && row.authorId));
+    }
+    return !item.isOutgoing && !!item.authorId;
+  }
+
+  openFacebookProfile(
+    event: Event,
+    options: { facebookUserId?: string | null; itemId?: string; itemKind: 'comment' | 'message' }
+  ): void {
+    event.stopPropagation();
+    event.preventDefault();
+    const facebookUserId = options.facebookUserId?.trim();
+    if (!facebookUserId && !options.itemId) return;
+
+    this.profileOpen.set(true);
+    this.profileLoading.set(true);
+    this.profileError.set('');
+    this.profile.set(null);
+
+    this.processApi.getFacebookUserProfile(this.processRoute.currentMenuType(), {
+      facebookUserId: facebookUserId || undefined,
+      itemId: options.itemId,
+      itemKind: options.itemKind
+    }).subscribe({
+      next: res => {
+        this.profileLoading.set(false);
+        if (!res.success || !res.data) {
+          this.profileError.set(res.message || 'Facebook profile could not be loaded.');
+          return;
+        }
+        this.profile.set(res.data);
+      },
+      error: () => {
+        this.profileLoading.set(false);
+        this.profileError.set('Facebook profile could not be loaded.');
+      }
+    });
+  }
+
+  openFacebookMessageProfile(event: Event, conv: MessageConversation): void {
+    if (!this.canOpenFacebookProfile(conv)) return;
+    const inbound = [...conv.items].reverse().find(item => !item.isOutgoing && item.authorId);
+    this.openFacebookProfile(event, {
+      facebookUserId: conv.authorId || inbound?.authorId,
+      itemId: inbound?.id,
+      itemKind: 'message'
+    });
+  }
+
+  openFacebookCommentProfile(event: Event, comment: InboxItem): void {
+    if (!this.canOpenFacebookProfile(comment)) return;
+    this.openFacebookProfile(event, {
+      facebookUserId: comment.authorId,
+      itemId: comment.id,
+      itemKind: 'comment'
+    });
+  }
+
+  closeFacebookProfile(): void {
+    this.profileOpen.set(false);
+    this.profileLoading.set(false);
+    this.profileError.set('');
+    this.profile.set(null);
+  }
+
+  profilePicture(profile: FacebookInboxUserProfile | null): string | null {
+    if (!profile) return null;
+    return profile.pictureUrl || profile.profilePic || null;
+  }
+
+  profileDisplayName(profile: FacebookInboxUserProfile): string {
+    if (profile.name?.trim()) return profile.name.trim();
+    const parts = [profile.firstName, profile.lastName].filter(part => !!part?.trim());
+    return parts.length ? parts.join(' ') : 'Facebook user';
   }
 
   beginCommentReply(comment: InboxItem): void {

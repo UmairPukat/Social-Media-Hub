@@ -101,7 +101,11 @@
               class="list-row msg"
               [class.active]="selectedKey() === conv.key"
               (click)="selectMessage(conv)">
-              <div class="avatar" [style.background]="color(conv.platformCode)">
+              <div
+                class="avatar"
+                [class.clickable]="canOpenFacebookProfile(conv)"
+                [style.background]="color(conv.platformCode)"
+                (click)="openFacebookMessageProfile($event, conv)">
                 {{ initials(conv.authorName) }}
                 <span class="plat-dot">
                   <mat-icon>{{ platformIcon(conv.platformCode) }}</mat-icon>
@@ -109,7 +113,9 @@
               </div>
               <div class="row-body">
                 <div class="row-top">
-                  <strong>{{ conv.authorName }}</strong>
+                  <strong
+                    [class.clickable]="canOpenFacebookProfile(conv)"
+                    (click)="openFacebookMessageProfile($event, conv)">{{ conv.authorName }}</strong>
                   <time>{{ conv.lastAt | date: 'dd.MM.yyyy HH:mm' }}</time>
                 </div>
                 @if (conv.phone) {
@@ -201,12 +207,18 @@
             <h3>Comments · {{ commentCount() }}</h3>
             @for (node of commentTree(); track node.comment.id) {
               <div class="comment" [class.outgoing]="node.comment.isOutgoing">
-                <div class="avatar sm" [style.background]="color(thread.platformCode)">
+                <div
+                  class="avatar sm"
+                  [class.clickable]="canOpenFacebookProfile(node.comment)"
+                  [style.background]="color(thread.platformCode)"
+                  (click)="openFacebookCommentProfile($event, node.comment)">
                   {{ initials(node.comment.isOutgoing ? 'You' : node.comment.authorName) }}
                 </div>
                 <div class="comment-body">
                   <div class="bubble-card">
-                    <strong>{{ node.comment.isOutgoing ? 'You' : node.comment.authorName }}</strong>
+                    <strong
+                      [class.clickable]="canOpenFacebookProfile(node.comment)"
+                      (click)="openFacebookCommentProfile($event, node.comment)">{{ node.comment.isOutgoing ? 'You' : node.comment.authorName }}</strong>
                     <p>{{ node.comment.content }}</p>
                   </div>
                   <div class="comment-meta">
@@ -230,12 +242,18 @@
                     <div class="replies">
                       @for (r of node.replies; track r.id) {
                         <div class="comment reply" [class.outgoing]="r.isOutgoing">
-                          <div class="avatar xs" [style.background]="color(thread.platformCode)">
+                          <div
+                            class="avatar xs"
+                            [class.clickable]="canOpenFacebookProfile(r)"
+                            [style.background]="color(thread.platformCode)"
+                            (click)="openFacebookCommentProfile($event, r)">
                             {{ initials(r.isOutgoing ? 'You' : r.authorName) }}
                           </div>
                           <div class="comment-body">
                             <div class="bubble-card">
-                              <strong>{{ r.isOutgoing ? 'You' : r.authorName }}</strong>
+                              <strong
+                                [class.clickable]="canOpenFacebookProfile(r)"
+                                (click)="openFacebookCommentProfile($event, r)">{{ r.isOutgoing ? 'You' : r.authorName }}</strong>
                               <p>{{ r.content }}</p>
                             </div>
                             <div class="comment-meta">
@@ -286,11 +304,17 @@
       } @else if (mode() === 'messages') {
         @if (selectedMessage(); as conv) {
           <header class="chat-head">
-            <div class="avatar" [style.background]="color(conv.platformCode)">
+            <div
+              class="avatar"
+              [class.clickable]="canOpenFacebookProfile(conv)"
+              [style.background]="color(conv.platformCode)"
+              (click)="openFacebookMessageProfile($event, conv)">
               {{ initials(conv.authorName) }}
             </div>
             <div>
-              <h2>{{ conv.authorName }}</h2>
+              <h2
+                [class.clickable]="canOpenFacebookProfile(conv)"
+                (click)="openFacebookMessageProfile($event, conv)">{{ conv.authorName }}</h2>
               <small>
                 <mat-icon>{{ platformIcon(conv.platformCode) }}</mat-icon>
                 {{ conv.phone || conv.platformCode }}
@@ -312,7 +336,11 @@
                 @if (!bubble.outgoing) {
                   <div class="bubble-avatar">
                     @if (bubble.isGroupEnd) {
-                      <div class="avatar xs" [style.background]="color(conv.platformCode)">
+                      <div
+                        class="avatar xs"
+                        [class.clickable]="canOpenFacebookProfile(conv)"
+                        [style.background]="color(conv.platformCode)"
+                        (click)="openFacebookMessageProfile($event, conv)">
                         {{ initials(bubble.authorName) }}
                       </div>
                     }
@@ -397,4 +425,93 @@
       }
     </section>
   </div>
+
+  @if (profileOpen()) {
+    <div class="profile-overlay" (click)="closeFacebookProfile()">
+      <article class="profile-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Facebook user profile">
+        <button type="button" class="profile-close" (click)="closeFacebookProfile()" aria-label="Close profile">
+          <mat-icon>close</mat-icon>
+        </button>
+
+        @if (profileLoading()) {
+          <div class="profile-state">
+            <div class="profile-spinner"></div>
+            <p>Loading Facebook profile…</p>
+          </div>
+        } @else if (profileError()) {
+          <div class="profile-state error">
+            <mat-icon>error</mat-icon>
+            <p>{{ profileError() }}</p>
+          </div>
+        }
+
+        @if (!profileLoading() && !profileError() && profile(); as person) {
+          <header class="profile-hero">
+            <div class="profile-photo">
+              @if (profilePicture(person); as photo) {
+                <img [src]="photo" alt="" referrerpolicy="no-referrer" />
+              } @else {
+                <span>{{ initials(person.name || person.firstName || 'FB') }}</span>
+              }
+            </div>
+            <div>
+              <p class="profile-kicker">Business Asset User Profile Access</p>
+              <h2>{{ profileDisplayName(person) }}</h2>
+              @if (person.pageName) {
+                <p class="profile-page">{{ person.pageName }}</p>
+              }
+            </div>
+          </header>
+
+          <dl class="profile-fields">
+            <div>
+              <dt>id</dt>
+              <dd>{{ person.id || '—' }}</dd>
+            </div>
+            <div>
+              <dt>name</dt>
+              <dd>{{ person.name || '—' }}</dd>
+            </div>
+            <div>
+              <dt>first_name</dt>
+              <dd>{{ person.firstName || '—' }}</dd>
+            </div>
+            <div>
+              <dt>last_name</dt>
+              <dd>{{ person.lastName || '—' }}</dd>
+            </div>
+            <div>
+              <dt>profile_pic / picture</dt>
+              <dd class="profile-link">
+                @if (profilePicture(person); as photo) {
+                  <a [href]="photo" target="_blank" rel="noopener noreferrer">{{ photo }}</a>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+            <div class="full">
+              <dt>ids_for_business</dt>
+              <dd>
+                @if (person.idsForBusiness.length) {
+                  <ul>
+                    @for (row of person.idsForBusiness; track row.id) {
+                      <li>
+                        <strong>{{ row.id }}</strong>
+                        @if (row.appName || row.appId) {
+                          <span>{{ row.appName || row.appId }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+          </dl>
+        }
+      </article>
+    </div>
+  }
 </section>

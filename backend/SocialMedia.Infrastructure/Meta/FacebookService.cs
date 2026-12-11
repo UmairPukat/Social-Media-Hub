@@ -464,6 +464,124 @@ public class FacebookService : IFacebookService
         return data.TryGetProperty("url", out var url) ? url.GetString() : null;
     }
 
+    public async Task<FacebookInboxUserProfileDto> GetUserProfileForBusinessAsync(
+        string pageAccessToken,
+        string facebookUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pageAccessToken))
+            throw new InvalidOperationException("No Facebook page access token is available. Reconnect Facebook and select the page again.");
+        if (string.IsNullOrWhiteSpace(facebookUserId))
+            throw new InvalidOperationException("Facebook user id is required.");
+
+        const string fullFields =
+            "id,name,first_name,last_name,profile_pic,picture.type(large){url},ids_for_business{id,app{id,name}}";
+        const string coreFields =
+            "id,name,first_name,last_name,picture.type(large){url},ids_for_business{id,app{id,name}}";
+
+        JsonDocument document;
+        try
+        {
+            document = await _graph.GetAsync(
+                _settings.GraphApiVersion,
+                facebookUserId.Trim(),
+                pageAccessToken,
+                cancellationToken,
+                ("fields", fullFields));
+        }
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains("nonexisting field", StringComparison.OrdinalIgnoreCase)
+            || ex.Message.Contains("(#100)", StringComparison.Ordinal))
+        {
+            document = await _graph.GetAsync(
+                _settings.GraphApiVersion,
+                facebookUserId.Trim(),
+                pageAccessToken,
+                cancellationToken,
+                ("fields", coreFields));
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            return new FacebookInboxUserProfileDto
+            {
+                Id = ReadString(root, "id") ?? facebookUserId.Trim(),
+                Name = ReadString(root, "name"),
+                FirstName = ReadString(root, "first_name"),
+                LastName = ReadString(root, "last_name"),
+                ProfilePic = ReadString(root, "profile_pic"),
+                PictureUrl = ReadPictureUrl(root) ?? ReadString(root, "profile_pic"),
+                IdsForBusiness = ReadIdsForBusiness(root)
+            };
+        }
+    }
+
+    private static string? ReadPictureUrl(JsonElement root)
+    {
+        if (!root.TryGetProperty("picture", out var picture))
+            return null;
+        if (picture.ValueKind == JsonValueKind.String)
+            return picture.GetString();
+        if (picture.ValueKind == JsonValueKind.Object
+            && picture.TryGetProperty("data", out var data)
+            && data.TryGetProperty("url", out var url))
+        {
+            return url.GetString();
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<FacebookBusinessAppIdDto> ReadIdsForBusiness(JsonElement root)
+    {
+        if (!root.TryGetProperty("ids_for_business", out var edge))
+            return Array.Empty<FacebookBusinessAppIdDto>();
+
+        var list = edge.ValueKind == JsonValueKind.Object && edge.TryGetProperty("data", out var data)
+            ? data
+            : edge;
+        if (list.ValueKind != JsonValueKind.Array)
+            return Array.Empty<FacebookBusinessAppIdDto>();
+
+        var items = new List<FacebookBusinessAppIdDto>();
+        foreach (var item in list.EnumerateArray())
+        {
+            var id = ReadString(item, "id");
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+
+            string? appId = null;
+            string? appName = null;
+            if (item.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.Object)
+            {
+                appId = ReadString(app, "id");
+                appName = ReadString(app, "name");
+            }
+
+            items.Add(new FacebookBusinessAppIdDto
+            {
+                Id = id,
+                AppId = appId,
+                AppName = appName
+            });
+        }
+
+        return items;
+    }
+
+    private static string? ReadString(JsonElement element, string property)
+    {
+        if (!element.TryGetProperty(property, out var value))
+            return null;
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null
+        };
+    }
+
     private async Task<List<string>> ResolveCommentReplyIdsAsync(
         MetaCallContext context,
         string commentId,

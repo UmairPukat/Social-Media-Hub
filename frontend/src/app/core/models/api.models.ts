@@ -215,6 +215,25 @@ export interface InboxPostMeta {
   postedAt: string;
 }
 
+export interface FacebookBusinessAppId {
+  id: string;
+  appId?: string | null;
+  appName?: string | null;
+}
+
+export interface FacebookInboxUserProfile {
+  id: string;
+  name?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  profilePic?: string | null;
+  pictureUrl?: string | null;
+  idsForBusiness: FacebookBusinessAppId[];
+  feature?: string;
+  pageId?: string | null;
+  pageName?: string | null;
+}
+
 export interface InboxItem {
   id: string;
   itemKind: string;

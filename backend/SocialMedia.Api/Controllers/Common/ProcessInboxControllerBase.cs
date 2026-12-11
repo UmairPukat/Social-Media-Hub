@@ -83,4 +83,27 @@ public abstract class ProcessInboxControllerBase : ControllerBase
         var response = await _inboxService.MarkReadAsync(User.GetUserId(), id, MenuType);
         return Ok(response);
     }
+
+    /// <summary>
+    /// Reads Business Asset User Profile Access fields for a Facebook comment or Messenger sender.
+    /// </summary>
+    [HttpGet("inbox/facebook-user-profile")]
+    public async Task<IActionResult> GetFacebookUserProfile(
+        [FromQuery] string? facebookUserId = null,
+        [FromQuery] Guid? itemId = null,
+        [FromQuery] string? itemKind = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await _inboxService.GetFacebookUserProfileAsync(
+            User.GetUserId(),
+            new FacebookUserProfileRequest
+            {
+                FacebookUserId = facebookUserId,
+                ItemId = itemId,
+                ItemKind = itemKind,
+                MenuType = MenuType
+            },
+            cancellationToken);
+        return Ok(response);
+    }
 }

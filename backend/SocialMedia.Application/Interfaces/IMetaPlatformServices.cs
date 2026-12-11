@@ -1,3 +1,4 @@
+using SocialMedia.Application.DTOs.Inbox;
 using SocialMedia.Application.DTOs.Meta;
 using SocialMedia.Domain.Enums;
 using SocialMedia.Domain.Modules.Common.Entities;
@@ -82,6 +83,15 @@ public interface IFacebookService
 
     /// <summary>GET {pageId}/subscribed_apps — webhook fields the page currently sends.</summary>
     Task<IReadOnlyList<string>> GetSubscribedFieldsAsync(string pageId, string pageAccessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// GET /{user-id} with a Page access token. Fields for Business Asset User Profile Access:
+    /// id, ids_for_business, name, first_name, last_name, profile_pic / picture.
+    /// </summary>
+    Task<FacebookInboxUserProfileDto> GetUserProfileForBusinessAsync(
+        string pageAccessToken,
+        string facebookUserId,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IInstagramService

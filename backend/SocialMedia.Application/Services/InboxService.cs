@@ -1897,6 +1897,169 @@ public class InboxService : IInboxService
     private static string FirstNonEmpty(params string?[] values)
         => values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;
 
+    public async Task<ApiResponse<FacebookInboxUserProfileDto>> GetFacebookUserProfileAsync(
+        Guid userId,
+        FacebookUserProfileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var menuType = MenuTypes.Normalize(request.MenuType);
+            var resolved = await ResolveFacebookProfileLookupAsync(userId, menuType, request, cancellationToken);
+            if (resolved is null)
+                return ApiResponse<FacebookInboxUserProfileDto>.Fail(
+                    "Connect a Facebook Page in this module to read Business Asset User Profile Access fields.");
+
+            var (facebookUserId, pageToken, pageId, pageName) = resolved.Value;
+            var profile = await _facebookService.GetUserProfileForBusinessAsync(
+                pageToken, facebookUserId, cancellationToken);
+            profile.PageId = pageId;
+            profile.PageName = pageName;
+            return ApiResponse<FacebookInboxUserProfileDto>.Ok(profile, "Facebook user profile loaded.");
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<FacebookInboxUserProfileDto>.Fail(ExplainFacebookProfileError(ex));
+        }
+    }
+
+    private async Task<(string FacebookUserId, string PageToken, string? PageId, string? PageName)?> ResolveFacebookProfileLookupAsync(
+        Guid userId,
+        string menuType,
+        FacebookUserProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var kind = (request.ItemKind ?? string.Empty).Trim().ToLowerInvariant();
+        if (request.ItemId.HasValue && kind is "comment" or "message")
+        {
+            if (kind == "comment")
+            {
+                var located = await ProcessStoreLocator.FindInMenuAsync(
+                    _processData,
+                    menuType,
+                    store => store.GetCommentByIdAsync(request.ItemId.Value, cancellationToken),
+                    cancellationToken);
+                if (located is null)
+                    throw new InvalidOperationException("Comment not found.");
+
+                var (store, comment) = located.Value;
+                var facebookUserId = FirstNonEmpty(request.FacebookUserId, comment.AuthorId);
+                if (string.IsNullOrWhiteSpace(facebookUserId))
+                    throw new InvalidOperationException("This comment has no Facebook user id.");
+
+                var post = await store.GetPostByIdAsync(comment.PostId, cancellationToken)
+                    ?? throw new InvalidOperationException("Post not found.");
+                var profile = await store.GetProfileByIdAsync(post.SocialProfileId, cancellationToken)
+                    ?? throw new InvalidOperationException("Profile not found.");
+                var page = await ResolveFacebookPageTokenAsync(store, profile, post.ExternalPostId, cancellationToken);
+                return (facebookUserId, page.PageToken, page.PageId, page.PageName);
+            }
+
+            {
+                var located = await ProcessStoreLocator.FindInMenuAsync(
+                    _processData,
+                    menuType,
+                    store => store.GetMessageByIdAsync(request.ItemId.Value, cancellationToken),
+                    cancellationToken);
+                if (located is null)
+                    throw new InvalidOperationException("Message not found.");
+
+                var (store, message) = located.Value;
+                var conversation = await store.GetConversationByIdAsync(message.ConversationId, cancellationToken)
+                    ?? throw new InvalidOperationException("Conversation not found.");
+                var facebookUserId = FirstNonEmpty(
+                    request.FacebookUserId,
+                    conversation.CustomerId,
+                    message.Direction == MessageDirection.Inbound ? message.SenderId : null);
+                if (string.IsNullOrWhiteSpace(facebookUserId))
+                    throw new InvalidOperationException("This conversation has no Facebook user id.");
+
+                var profile = await store.GetProfileByIdAsync(conversation.SocialProfileId, cancellationToken)
+                    ?? throw new InvalidOperationException("Profile not found.");
+                var page = await ResolveFacebookPageTokenAsync(store, profile, null, cancellationToken);
+                return (facebookUserId, page.PageToken, page.PageId, page.PageName);
+            }
+        }
+
+        var facebookId = request.FacebookUserId?.Trim();
+        if (string.IsNullOrWhiteSpace(facebookId))
+            throw new InvalidOperationException("Facebook user id is required.");
+
+        var menuStore = _processData.ForMenu(menuType);
+        var platform = await menuStore.GetPlatformByCodeAsync("facebook", cancellationToken);
+        if (platform is null)
+            return null;
+
+        var account = await menuStore.GetSocialAccountByUserAndPlatformAsync(userId, platform.Id, cancellationToken);
+        if (account is null || account.Status != SocialAccountStatus.Connected)
+            return null;
+
+        var auth = ProcessEntityNav.Auth(account) ?? await menuStore.GetSocialAuthByAccountIdAsync(account.Id, cancellationToken);
+        var pageProfile = ProcessEntityNav.Profiles(account).FirstOrDefault(item => item.ProfileType == ProfileType.FacebookPage)
+            ?? ProcessEntityNav.Profiles(account).FirstOrDefault();
+        if (auth is null || pageProfile is null)
+            return null;
+
+        var pageToken = await ResolveFacebookPageTokenAsync(menuStore, pageProfile, null, cancellationToken);
+        return (facebookId, pageToken.PageToken, pageToken.PageId, pageToken.PageName);
+    }
+
+    private async Task<(string PageToken, string? PageId, string? PageName)> ResolveFacebookPageTokenAsync(
+        IProcessDataStore store,
+        SocialProfileEntityBase profile,
+        string? postExternalId,
+        CancellationToken cancellationToken)
+    {
+        var linked = await store.GetSocialAccountWithAuthAndProfilesAsync(profile.SocialAccountId, cancellationToken)
+            ?? throw new InvalidOperationException("Facebook account not found.");
+        var auth = ProcessEntityNav.Auth(linked) ?? await store.GetSocialAuthByAccountIdAsync(linked.Id, cancellationToken)
+            ?? throw new InvalidOperationException("No access token is available. Reconnect Facebook and select the page again.");
+
+        var ownerPageId = FacebookPageIdFromPost(postExternalId)
+            ?? MetaPagePublishHelper.ResolveSelectedPageId(linked, profile);
+        var pageTokens = new List<string>();
+        void AddPageToken(string? token)
+        {
+            if (!string.IsNullOrWhiteSpace(token) && !pageTokens.Contains(token, StringComparer.Ordinal))
+                pageTokens.Add(token);
+        }
+
+        AddPageToken(ReadMetadataString(profile.MetadataJson, "pageAccessToken"));
+        if (!string.Equals(auth.AccessToken, auth.RefreshToken, StringComparison.Ordinal))
+            AddPageToken(auth.AccessToken);
+
+        if (!string.IsNullOrWhiteSpace(ownerPageId))
+            AddPageToken(await MetaPagePublishHelper.FindPageAccessTokenAsync(
+                _facebookService, auth, ownerPageId, cancellationToken));
+
+        if (pageTokens.Count == 0)
+        {
+            var resolved = await MetaPagePublishHelper.ResolveFacebookPublishCredentialsAsync(
+                _facebookService, linked, profile, auth, cancellationToken);
+            AddPageToken(resolved.PageAccessToken);
+            ownerPageId ??= resolved.PageId;
+        }
+
+        if (pageTokens.Count == 0)
+            throw new InvalidOperationException("No Facebook page access token is available. Reconnect Facebook and select the page again.");
+
+        RememberFacebookPageToken(store, auth, pageTokens[0]);
+        return (pageTokens[0], ownerPageId, profile.Name ?? linked.DisplayName);
+    }
+
+    private static string ExplainFacebookProfileError(Exception ex)
+    {
+        var message = ex.Message ?? string.Empty;
+        if (message.Contains("(#200)", StringComparison.Ordinal)
+            || message.Contains("permission", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Business Asset User Profile Access", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Facebook refused the user profile. Enable Advanced Access for Business Asset User Profile Access, then reconnect the Page.";
+        }
+
+        return string.IsNullOrWhiteSpace(message) ? "Facebook user profile could not be loaded." : message;
+    }
+
     private async Task<(MetaCallContext Context, string Code, IProcessDataStore Store, CommentEntityBase Comment)> ResolveCommentContextAsync(
         Guid userId,
         Guid commentId,

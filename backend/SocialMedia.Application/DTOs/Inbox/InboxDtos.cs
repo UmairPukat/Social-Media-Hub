@@ -82,3 +82,35 @@ public class HideCommentRequest
     public bool Hide { get; set; } = true;
     public string? MenuType { get; set; }
 }
+
+/// <summary>
+/// Business Asset User Profile Access fields for a Facebook comment or Messenger sender.
+/// </summary>
+public class FacebookInboxUserProfileDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string? ProfilePic { get; set; }
+    public string? PictureUrl { get; set; }
+    public IReadOnlyList<FacebookBusinessAppIdDto> IdsForBusiness { get; set; } = Array.Empty<FacebookBusinessAppIdDto>();
+    public string Feature { get; set; } = "Business Asset User Profile Access";
+    public string? PageId { get; set; }
+    public string? PageName { get; set; }
+}
+
+public class FacebookBusinessAppIdDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string? AppId { get; set; }
+    public string? AppName { get; set; }
+}
+
+public class FacebookUserProfileRequest
+{
+    public string? FacebookUserId { get; set; }
+    public Guid? ItemId { get; set; }
+    public string? ItemKind { get; set; }
+    public string? MenuType { get; set; }
+}

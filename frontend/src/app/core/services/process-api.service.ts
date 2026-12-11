@@ -8,6 +8,7 @@ import {
   DashboardSummary,
   ReadInsightsReport,
   PageEventsReport,
+  FacebookInboxUserProfile,
   InboxItem,
   MetaPage,
   PlatformCard,
@@ -116,6 +117,20 @@ export class ProcessApiService {
       params: { postId },
       responseType: 'blob'
     });
+  }
+
+  getFacebookUserProfile(
+    menuType: ProcessMenuType,
+    options: { facebookUserId?: string; itemId?: string; itemKind?: 'comment' | 'message' }
+  ): Observable<ApiResponse<FacebookInboxUserProfile>> {
+    const params = new URLSearchParams();
+    if (options.facebookUserId) params.set('facebookUserId', options.facebookUserId);
+    if (options.itemId) params.set('itemId', options.itemId);
+    if (options.itemKind) params.set('itemKind', options.itemKind);
+    const q = params.toString() ? `?${params}` : '';
+    return this.http.get<ApiResponse<FacebookInboxUserProfile>>(
+      `${this.base(menuType)}/inbox/facebook-user-profile${q}`
+    );
   }
 
   replyComment(
