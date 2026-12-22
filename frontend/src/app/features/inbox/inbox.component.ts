@@ -596,13 +596,19 @@ export class InboxComponent implements OnInit, OnDestroy {
   }
 
   canOpenFacebookProfile(
-    item: Pick<InboxItem, 'platformCode' | 'isOutgoing' | 'authorId'> | MessageConversation | null | undefined
+    item: Pick<InboxItem, 'id' | 'platformCode' | 'isOutgoing' | 'authorId'> | MessageConversation | null | undefined
   ): boolean {
     if (!item || !this.matchesPlatform(item.platformCode, 'facebook')) return false;
     if ('items' in item) {
-      return !!(item.authorId || item.items.some(row => !row.isOutgoing && row.authorId));
+      // The backend can resolve the sender from any inbound message id, even without authorId.
+      return !!item.authorId || item.items.some(row => !row.isOutgoing && (!!row.authorId || this.isStoredId(row.id)));
     }
-    return !item.isOutgoing && !!item.authorId;
+    return !item.isOutgoing && (!!item.authorId || this.isStoredId(item.id));
+  }
+
+  /** Only server rows (GUIDs) can be looked up by id; local/demo rows cannot. */
+  private isStoredId(id: string | undefined): boolean {
+    return !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   }
 
   openFacebookProfile(
@@ -641,10 +647,11 @@ export class InboxComponent implements OnInit, OnDestroy {
 
   openFacebookMessageProfile(event: Event, conv: MessageConversation): void {
     if (!this.canOpenFacebookProfile(conv)) return;
-    const inbound = [...conv.items].reverse().find(item => !item.isOutgoing && item.authorId);
+    const inbound = [...conv.items].reverse().find(item => !item.isOutgoing && item.authorId)
+      ?? [...conv.items].reverse().find(item => !item.isOutgoing && this.isStoredId(item.id));
     this.openFacebookProfile(event, {
       facebookUserId: conv.authorId || inbound?.authorId,
-      itemId: inbound?.id,
+      itemId: this.isStoredId(inbound?.id) ? inbound?.id : undefined,
       itemKind: 'message'
     });
   }
@@ -653,7 +660,7 @@ export class InboxComponent implements OnInit, OnDestroy {
     if (!this.canOpenFacebookProfile(comment)) return;
     this.openFacebookProfile(event, {
       facebookUserId: comment.authorId,
-      itemId: comment.id,
+      itemId: this.isStoredId(comment.id) ? comment.id : undefined,
       itemKind: 'comment'
     });
   }

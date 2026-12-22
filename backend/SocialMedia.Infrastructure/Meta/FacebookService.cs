@@ -474,10 +474,11 @@ public class FacebookService : IFacebookService
         if (string.IsNullOrWhiteSpace(facebookUserId))
             throw new InvalidOperationException("Facebook user id is required.");
 
+        // Same field list as GET /{psid}?fields=id,name,first_name,last_name,profile_pic,picture,ids_for_business
         const string fullFields =
-            "id,name,first_name,last_name,profile_pic,picture.type(large){url},ids_for_business{id,app{id,name}}";
+            "id,name,first_name,last_name,profile_pic,picture,ids_for_business";
         const string coreFields =
-            "id,name,first_name,last_name,picture.type(large){url},ids_for_business{id,app{id,name}}";
+            "id,name,first_name,last_name,picture,ids_for_business";
 
         JsonDocument document;
         try

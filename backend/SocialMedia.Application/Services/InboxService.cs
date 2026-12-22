@@ -2054,7 +2054,8 @@ public class InboxService : IInboxService
             || message.Contains("permission", StringComparison.OrdinalIgnoreCase)
             || message.Contains("Business Asset User Profile Access", StringComparison.OrdinalIgnoreCase))
         {
-            return "Facebook refused the user profile. Enable Advanced Access for Business Asset User Profile Access, then reconnect the Page.";
+            return "Facebook refused the user profile. Enable Advanced Access for Business Asset User Profile Access, then reconnect the Page. "
+                   + $"Facebook said: {message}";
         }
 
         return string.IsNullOrWhiteSpace(message) ? "Facebook user profile could not be loaded." : message;
