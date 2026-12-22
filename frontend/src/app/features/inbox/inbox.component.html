@@ -446,20 +446,36 @@
         }
 
         @if (!profileLoading() && !profileError() && profile(); as person) {
+          <div class="profile-cover"></div>
+
           <header class="profile-hero">
             <div class="profile-photo">
               @if (profilePicture(person); as photo) {
-                <img [src]="photo" alt="" referrerpolicy="no-referrer" />
+                <img [src]="photo" [alt]="profileDisplayName(person)" referrerpolicy="no-referrer" (error)="onProfilePhotoError()" />
               } @else {
-                <span>{{ initials(person.name || person.firstName || 'FB') }}</span>
+                <span>{{ initials(profileDisplayName(person)) }}</span>
               }
+              <span class="profile-badge" aria-hidden="true"><mat-icon>facebook</mat-icon></span>
             </div>
-            <div>
-              <p class="profile-kicker">Business Asset User Profile Access</p>
-              <h2>{{ profileDisplayName(person) }}</h2>
+
+            <h2>{{ profileDisplayName(person) }}</h2>
+            <p class="profile-sub">
+              Facebook user
               @if (person.pageName) {
-                <p class="profile-page">{{ person.pageName }}</p>
+                · via <strong>{{ person.pageName }}</strong>
               }
+            </p>
+
+            <div class="profile-actions">
+              @if (profilePicture(person); as photo) {
+                <a class="profile-btn" [href]="photo" target="_blank" rel="noopener noreferrer">
+                  <mat-icon>open_in_new</mat-icon> View photo
+                </a>
+              }
+              <button type="button" class="profile-btn" (click)="copyProfileId(person.id)">
+                <mat-icon>{{ profileIdCopied() ? 'check' : 'content_copy' }}</mat-icon>
+                {{ profileIdCopied() ? 'Copied' : 'Copy ID' }}
+              </button>
             </div>
           </header>
 
@@ -472,50 +488,44 @@
 
           <dl class="profile-fields">
             <div>
-              <dt>id</dt>
-              <dd>{{ person.id || '—' }}</dd>
-            </div>
-            <div>
-              <dt>name</dt>
-              <dd>{{ person.name || '—' }}</dd>
-            </div>
-            <div>
-              <dt>first_name</dt>
+              <dt>First name</dt>
               <dd>{{ person.firstName || '—' }}</dd>
             </div>
             <div>
-              <dt>last_name</dt>
+              <dt>Last name</dt>
               <dd>{{ person.lastName || '—' }}</dd>
             </div>
-            <div>
-              <dt>profile_pic / picture</dt>
-              <dd class="profile-link">
-                @if (profilePicture(person); as photo) {
-                  <a [href]="photo" target="_blank" rel="noopener noreferrer">{{ photo }}</a>
-                } @else {
-                  —
-                }
-              </dd>
+            <div class="full">
+              <dt>Full name</dt>
+              <dd>{{ person.name || '—' }}</dd>
             </div>
             <div class="full">
-              <dt>ids_for_business</dt>
-              <dd>
-                @if (person.idsForBusiness.length) {
+              <dt>Facebook ID (Page-scoped)</dt>
+              <dd class="mono">{{ person.id || '—' }}</dd>
+            </div>
+            @if (person.pageName) {
+              <div class="full">
+                <dt>Page</dt>
+                <dd>{{ person.pageName }}</dd>
+              </div>
+            }
+            @if (person.idsForBusiness.length) {
+              <div class="full">
+                <dt>IDs for business</dt>
+                <dd>
                   <ul>
                     @for (row of person.idsForBusiness; track row.id) {
                       <li>
-                        <strong>{{ row.id }}</strong>
+                        <strong class="mono">{{ row.id }}</strong>
                         @if (row.appName || row.appId) {
                           <span>{{ row.appName || row.appId }}</span>
                         }
                       </li>
                     }
                   </ul>
-                } @else {
-                  —
-                }
-              </dd>
-            </div>
+                </dd>
+              </div>
+            }
           </dl>
         }
       </article>

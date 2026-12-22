@@ -474,47 +474,53 @@ public class FacebookService : IFacebookService
         if (string.IsNullOrWhiteSpace(facebookUserId))
             throw new InvalidOperationException("Facebook user id is required.");
 
-        // Same field list as GET /{psid}?fields=id,name,first_name,last_name,profile_pic,picture,ids_for_business
-        const string fullFields =
-            "id,name,first_name,last_name,profile_pic,picture,ids_for_business";
-        const string coreFields =
-            "id,name,first_name,last_name,picture,ids_for_business";
+        var psid = facebookUserId.Trim();
 
-        JsonDocument document;
-        try
-        {
-            document = await _graph.GetAsync(
-                _settings.GraphApiVersion,
-                facebookUserId.Trim(),
-                pageAccessToken,
-                cancellationToken,
-                ("fields", fullFields));
-        }
-        catch (InvalidOperationException ex) when (
-            ex.Message.Contains("nonexisting field", StringComparison.OrdinalIgnoreCase))
-        {
-            document = await _graph.GetAsync(
-                _settings.GraphApiVersion,
-                facebookUserId.Trim(),
-                pageAccessToken,
-                cancellationToken,
-                ("fields", coreFields));
-        }
-
-        using (document)
+        // Core profile: exactly GET /{psid}?fields=id,name,first_name,last_name,profile_pic.
+        // profile_pic is the 1024px image; picture is only ~50px, so it is a fallback.
+        FacebookInboxUserProfileDto profile;
+        using (var document = await _graph.GetAsync(
+                   _settings.GraphApiVersion,
+                   psid,
+                   pageAccessToken,
+                   cancellationToken,
+                   ("fields", "id,name,first_name,last_name,profile_pic")))
         {
             var root = document.RootElement;
-            return new FacebookInboxUserProfileDto
+            var profilePic = ReadString(root, "profile_pic");
+            profile = new FacebookInboxUserProfileDto
             {
-                Id = ReadString(root, "id") ?? facebookUserId.Trim(),
+                Id = ReadString(root, "id") ?? psid,
                 Name = ReadString(root, "name"),
                 FirstName = ReadString(root, "first_name"),
                 LastName = ReadString(root, "last_name"),
-                ProfilePic = ReadString(root, "profile_pic"),
-                PictureUrl = ReadPictureUrl(root) ?? ReadString(root, "profile_pic"),
-                IdsForBusiness = ReadIdsForBusiness(root)
+                ProfilePic = profilePic,
+                PictureUrl = profilePic
             };
         }
+
+        // Optional extras: a failure here (permissions, field not available) must not hide the profile.
+        var extraFields = string.IsNullOrWhiteSpace(profile.ProfilePic)
+            ? "picture.type(large),ids_for_business"
+            : "ids_for_business";
+        try
+        {
+            using var extras = await _graph.GetAsync(
+                _settings.GraphApiVersion,
+                psid,
+                pageAccessToken,
+                cancellationToken,
+                ("fields", extraFields));
+            profile.IdsForBusiness = ReadIdsForBusiness(extras.RootElement);
+            if (string.IsNullOrWhiteSpace(profile.PictureUrl))
+                profile.PictureUrl = ReadPictureUrl(extras.RootElement);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogInformation(ex, "Optional Facebook profile fields ({Fields}) unavailable for {Psid}", extraFields, psid);
+        }
+
+        return profile;
     }
 
     public async Task<FacebookInboxUserProfileDto> GetCommentAuthorProfileAsync(

@@ -103,6 +103,9 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly profileLoading = signal(false);
   readonly profileError = signal('');
   readonly profile = signal<FacebookInboxUserProfile | null>(null);
+  /** Set when the profile image URL fails to load, so the popup falls back to initials. */
+  readonly profilePhotoFailed = signal(false);
+  readonly profileIdCopied = signal(false);
   readonly banner = signal('');
   readonly sending = signal(false);
   readonly colors = PLATFORM_COLORS;
@@ -624,6 +627,8 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.profileLoading.set(true);
     this.profileError.set('');
     this.profile.set(null);
+    this.profilePhotoFailed.set(false);
+    this.profileIdCopied.set(false);
 
     this.processApi.getFacebookUserProfile(this.processRoute.currentMenuType(), {
       facebookUserId: facebookUserId || undefined,
@@ -672,9 +677,22 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.profile.set(null);
   }
 
+  /** profile_pic is the 1024px image; picture is only ~50px, so prefer profile_pic. */
   profilePicture(profile: FacebookInboxUserProfile | null): string | null {
-    if (!profile) return null;
-    return profile.pictureUrl || profile.profilePic || null;
+    if (!profile || this.profilePhotoFailed()) return null;
+    return profile.profilePic || profile.pictureUrl || null;
+  }
+
+  onProfilePhotoError(): void {
+    this.profilePhotoFailed.set(true);
+  }
+
+  copyProfileId(id: string): void {
+    if (!id || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(id).then(() => {
+      this.profileIdCopied.set(true);
+      setTimeout(() => this.profileIdCopied.set(false), 1500);
+    });
   }
 
   profileDisplayName(profile: FacebookInboxUserProfile): string {
