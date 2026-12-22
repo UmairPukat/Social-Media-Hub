@@ -491,8 +491,7 @@ public class FacebookService : IFacebookService
                 ("fields", fullFields));
         }
         catch (InvalidOperationException ex) when (
-            ex.Message.Contains("nonexisting field", StringComparison.OrdinalIgnoreCase)
-            || ex.Message.Contains("(#100)", StringComparison.Ordinal))
+            ex.Message.Contains("nonexisting field", StringComparison.OrdinalIgnoreCase))
         {
             document = await _graph.GetAsync(
                 _settings.GraphApiVersion,
@@ -514,6 +513,53 @@ public class FacebookService : IFacebookService
                 ProfilePic = ReadString(root, "profile_pic"),
                 PictureUrl = ReadPictureUrl(root) ?? ReadString(root, "profile_pic"),
                 IdsForBusiness = ReadIdsForBusiness(root)
+            };
+        }
+    }
+
+    public async Task<FacebookInboxUserProfileDto> GetCommentAuthorProfileAsync(
+        string pageAccessToken,
+        string commentExternalId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pageAccessToken))
+            throw new InvalidOperationException("No Facebook page access token is available. Reconnect Facebook and select the page again.");
+        if (string.IsNullOrWhiteSpace(commentExternalId))
+            throw new InvalidOperationException("Facebook comment id is required.");
+
+        JsonDocument document;
+        try
+        {
+            document = await _graph.GetAsync(
+                _settings.GraphApiVersion,
+                commentExternalId.Trim(),
+                pageAccessToken,
+                cancellationToken,
+                ("fields", "from{id,name,picture}"));
+        }
+        catch (InvalidOperationException)
+        {
+            // Some commenters do not expose picture through the comment edge; id and name still come back.
+            document = await _graph.GetAsync(
+                _settings.GraphApiVersion,
+                commentExternalId.Trim(),
+                pageAccessToken,
+                cancellationToken,
+                ("fields", "from"));
+        }
+
+        using (document)
+        {
+            if (!document.RootElement.TryGetProperty("from", out var from) || from.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Facebook did not return the comment author.");
+
+            var picture = ReadPictureUrl(from);
+            return new FacebookInboxUserProfileDto
+            {
+                Id = ReadString(from, "id") ?? string.Empty,
+                Name = ReadString(from, "name"),
+                PictureUrl = picture,
+                ProfilePic = picture
             };
         }
     }

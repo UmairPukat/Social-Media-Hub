@@ -463,6 +463,13 @@
             </div>
           </header>
 
+          @if (person.notice) {
+            <p class="profile-notice">
+              <mat-icon>info</mat-icon>
+              <span>{{ person.notice }}</span>
+            </p>
+          }
+
           <dl class="profile-fields">
             <div>
               <dt>id</dt>

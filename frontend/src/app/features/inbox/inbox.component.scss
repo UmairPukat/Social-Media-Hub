@@ -1052,6 +1052,26 @@
   font-size: 0.82rem;
 }
 
+.profile-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: #8a5a00;
+  font-size: 13px;
+  line-height: 1.4;
+
+  mat-icon {
+    flex: none;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .profile-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

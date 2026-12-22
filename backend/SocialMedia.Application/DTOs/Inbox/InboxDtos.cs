@@ -98,6 +98,12 @@ public class FacebookInboxUserProfileDto
     public string Feature { get; set; } = "Business Asset User Profile Access";
     public string? PageId { get; set; }
     public string? PageName { get; set; }
+
+    /// <summary>True when only the comment's author (id, name, picture) could be read.</summary>
+    public bool IsLimited { get; set; }
+
+    /// <summary>Explains why some fields are missing, shown in the profile popup.</summary>
+    public string? Notice { get; set; }
 }
 
 public class FacebookBusinessAppIdDto

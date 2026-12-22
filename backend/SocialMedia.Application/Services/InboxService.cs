@@ -1910,9 +1910,25 @@ public class InboxService : IInboxService
                 return ApiResponse<FacebookInboxUserProfileDto>.Fail(
                     "Connect a Facebook Page in this module to read Business Asset User Profile Access fields.");
 
-            var (facebookUserId, pageToken, pageId, pageName) = resolved.Value;
-            var profile = await _facebookService.GetUserProfileForBusinessAsync(
-                pageToken, facebookUserId, cancellationToken);
+            var (facebookUserId, pageToken, pageId, pageName, commentExternalId) = resolved.Value;
+            FacebookInboxUserProfileDto profile;
+            try
+            {
+                profile = await _facebookService.GetUserProfileForBusinessAsync(
+                    pageToken, facebookUserId, cancellationToken);
+            }
+            catch (InvalidOperationException ex) when (
+                !string.IsNullOrWhiteSpace(commentExternalId) && IsNonPsidUserError(ex))
+            {
+                // Comment authors carry an id that /{user-id} rejects; only Messenger PSIDs work there.
+                profile = await _facebookService.GetCommentAuthorProfileAsync(
+                    pageToken, commentExternalId, cancellationToken);
+                if (string.IsNullOrWhiteSpace(profile.Id))
+                    profile.Id = facebookUserId;
+                profile.IsLimited = true;
+                profile.Notice = "Facebook only returns first_name, last_name, profile_pic and ids_for_business "
+                                 + "for people who have messaged this Page. Showing what the comment exposes.";
+            }
             profile.PageId = pageId;
             profile.PageName = pageName;
             return ApiResponse<FacebookInboxUserProfileDto>.Ok(profile, "Facebook user profile loaded.");
@@ -1923,7 +1939,11 @@ public class InboxService : IInboxService
         }
     }
 
-    private async Task<(string FacebookUserId, string PageToken, string? PageId, string? PageName)?> ResolveFacebookProfileLookupAsync(
+    private static bool IsNonPsidUserError(Exception ex)
+        => ex.Message.Contains("Invalid user ID", StringComparison.OrdinalIgnoreCase)
+           || ex.Message.Contains("Can only query IDs", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<(string FacebookUserId, string PageToken, string? PageId, string? PageName, string? CommentExternalId)?> ResolveFacebookProfileLookupAsync(
         Guid userId,
         string menuType,
         FacebookUserProfileRequest request,
@@ -1952,7 +1972,7 @@ public class InboxService : IInboxService
                 var profile = await store.GetProfileByIdAsync(post.SocialProfileId, cancellationToken)
                     ?? throw new InvalidOperationException("Profile not found.");
                 var page = await ResolveFacebookPageTokenAsync(store, profile, post.ExternalPostId, cancellationToken);
-                return (facebookUserId, page.PageToken, page.PageId, page.PageName);
+                return (facebookUserId, page.PageToken, page.PageId, page.PageName, comment.ExternalCommentId);
             }
 
             {
@@ -1977,7 +1997,7 @@ public class InboxService : IInboxService
                 var profile = await store.GetProfileByIdAsync(conversation.SocialProfileId, cancellationToken)
                     ?? throw new InvalidOperationException("Profile not found.");
                 var page = await ResolveFacebookPageTokenAsync(store, profile, null, cancellationToken);
-                return (facebookUserId, page.PageToken, page.PageId, page.PageName);
+                return (facebookUserId, page.PageToken, page.PageId, page.PageName, null);
             }
         }
 
@@ -2001,7 +2021,7 @@ public class InboxService : IInboxService
             return null;
 
         var pageToken = await ResolveFacebookPageTokenAsync(menuStore, pageProfile, null, cancellationToken);
-        return (facebookId, pageToken.PageToken, pageToken.PageId, pageToken.PageName);
+        return (facebookId, pageToken.PageToken, pageToken.PageId, pageToken.PageName, null);
     }
 
     private async Task<(string PageToken, string? PageId, string? PageName)> ResolveFacebookPageTokenAsync(

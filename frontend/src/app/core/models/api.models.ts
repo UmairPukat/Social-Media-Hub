@@ -232,6 +232,9 @@ export interface FacebookInboxUserProfile {
   feature?: string;
   pageId?: string | null;
   pageName?: string | null;
+  /** True when only the comment author (id, name, picture) could be read. */
+  isLimited?: boolean;
+  notice?: string | null;
 }
 
 export interface InboxItem {

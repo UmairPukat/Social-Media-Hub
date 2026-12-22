@@ -92,6 +92,15 @@ public interface IFacebookService
         string pageAccessToken,
         string facebookUserId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// GET /{comment-id}?fields=from{id,name,picture} with a Page access token. Used when the
+    /// commenter's id is not a Messenger PSID, which /{user-id} rejects with "(#100) Invalid user ID".
+    /// </summary>
+    Task<FacebookInboxUserProfileDto> GetCommentAuthorProfileAsync(
+        string pageAccessToken,
+        string commentExternalId,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IInstagramService
