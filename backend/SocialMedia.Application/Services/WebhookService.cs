@@ -9,17 +9,9 @@ using SocialMedia.Application.Meta;
 using SocialMedia.Domain.Enums;
 using SocialMedia.Domain.Interfaces;
 using SocialMedia.Domain.Modules.Common.Entities;
-using SocialMedia.Domain.Modules.SocialMediaAccounts.Entities;
-using SocialMedia.Domain.Modules.AccountConnections.Entities;
-using SocialMedia.Domain.Modules.AccountManagement.Entities;
-using SocialMedia.Domain.Modules.AccountHub.Entities;
 
 namespace SocialMedia.Application.Services;
 
-/// <summary>
-/// Webhook connection (verify), subscribe, and receive.
-/// Flow: classify inbound user content → save WebhookEvent → process → update WebhookEvent.
-/// </summary>
 public class WebhookService : IWebhookService
 {
     private readonly IUnitOfWork _unitOfWork;
